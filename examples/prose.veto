@@ -1,0 +1,59 @@
+{
+  "version": 1,
+  "rules": [
+    {
+      "id": "no-load-bearing",
+      "title": "No \"load-bearing\" metaphor",
+      "resolution": "Replace this metaphor with a precise description of what the subject supports.",
+      "files": ["*.md"],
+      "regexes": [{"pattern": "\\bload-bearing\\b", "flags": "i"}]
+    },
+    {
+      "id": "no-not-because",
+      "title": "No \"not because\" framing",
+      "resolution": "State the actual cause directly. Do not frame it as a rejected cause.",
+      "files": ["*.md"],
+      "regexes": [{"pattern": "\\bnot because\\b", "flags": "i"}]
+    },
+    {
+      "id": "no-explains-everything",
+      "title": "No \"explains everything\" claim",
+      "resolution": "Name the specific effect or evidence. Do not claim that one fact explains everything.",
+      "files": ["*.md"],
+      "regexes": [{"pattern": "\\bexplains everything\\b", "flags": "i"}]
+    },
+    {
+      "id": "no-heres-the-uncomfortable",
+      "title": "No \"here's the uncomfortable\" announcement",
+      "resolution": "State the difficult fact directly. Do not announce it as uncomfortable.",
+      "files": ["*.md"],
+      "regexes": [{"pattern": "\\bhere's the uncomfortable\\b", "flags": "i"}]
+    },
+    {
+      "id": "no-correction-pivots",
+      "title": "No rhetorical correction pivots",
+      "resolution": "\"Not just X, but Y\" and equivalent correction statements are forbidden. State the point directly.",
+      "files": ["*.md"],
+      "regexes": [
+        {"pattern": "\\b(?:this|that|it)\\s+is\\s+not(?:\\s+(?:just|only|simply|merely))?\\s+[^.!?;:\\n]{1,120}?[.,;:!?][\"'’”)\\]]{0,2}\\s+(?:this|that|it)(?:\\s+is|['’]s)\\b", "flags": "i"},
+        {"pattern": "\\b(?:this|that|it)\\s+isn['’]t(?:\\s+(?:just|only|simply|merely))?\\s+[^.!?;:\\n]{1,120}?[.,;:!?][\"'’”)\\]]{0,2}\\s+(?:this|that|it)(?:\\s+is|['’]s)\\b", "flags": "i"},
+        {"pattern": "\\b(?:this|that|it)['’]s\\s+not(?:\\s+(?:just|only|simply|merely))?\\s+[^.!?;:\\n]{1,120}?[.,;:!?][\"'’”)\\]]{0,2}\\s+(?:this|that|it)(?:\\s+is|['’]s)\\b", "flags": "i"},
+        {"pattern": "\\b(?:this|that|it)\\s+not(?:\\s+(?:just|only|simply|merely))?\\s+[^.!?;:\\n]{1,120}?[.,;:!?][\"'’”)\\]]{0,2}\\s+(?:this|that|it)(?:\\s+is|['’]s)\\b", "flags": "i"}
+      ]
+    },
+    {
+      "id": "no-em-dash",
+      "title": "No em dash",
+      "resolution": "Replace the em dash with a plain hyphen or rewrite the sentence.",
+      "files": ["*.md"],
+      "regexes": [{"pattern": "—", "flags": "i"}]
+    },
+    {
+      "id": "no-en-dash",
+      "title": "No en dash",
+      "resolution": "Replace the en dash with a plain hyphen or use \"to\" for a number range.",
+      "files": ["*.md"],
+      "regexes": [{"pattern": "–", "flags": "i"}]
+    }
+  ]
+}
