@@ -2,6 +2,8 @@
 
 Veto checks text for prohibited words and patterns. `veto <file>` scans one file. `veto -r <dir>` scans a directory tree.
 
+For ready-to-use rules, such as no em dashes or no local paths, see [docs/examples.md](docs/examples.md).
+
 ## Install
 
 | Item | Version |
