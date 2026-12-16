@@ -1,3 +1,4 @@
 /bin/
 /.verify-logs/
 /dist/
+/npm-package/

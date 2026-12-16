@@ -135,6 +135,7 @@ func TestR03_DotDotAfterSymlinkResolvesPhysically(t *testing.T) {
 	check("existing target", tr.runJSON(tr.p("home"), "link/../file.txt"), real)
 	check("cwd through the link", tr.runJSON(tr.p("home/link"), "../file.txt"), real)
 	check("missing target with --stdin", tr.runJSONStdin(tr.p("home"), "bad", "link/../new.txt", "--stdin"), tr.p("real/proj/new.txt"))
+	check("absolute missing target with --stdin", tr.runJSONStdin(tr.root, "bad", tr.p("home/link")+"/../new.txt", "--stdin"), tr.p("real/proj/new.txt"))
 }
 
 func TestR03_ConfigSymlinkSuppliesContentButKeepsPath(t *testing.T) {

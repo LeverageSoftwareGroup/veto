@@ -61,29 +61,108 @@ type Result struct {
 }
 
 type Input struct {
-	Path  string
-	Cwd   string
-	Stdin bool
-	Text  []byte
+	Path   string
+	Cwd    string
+	Stdin  bool
+	Text   []byte
+	Config string
+}
+
+const stdinLabel = "<stdin>"
+
+type globMode int
+
+const (
+	matchGlobs globMode = iota
+	ignoreGlobs
+)
+
+type ruleSource interface {
+	discover(dir string) ([]*Config, []Diagnostic)
+}
+
+type fixedSource struct{ configs []*Config }
+
+func (f fixedSource) discover(string) ([]*Config, []Diagnostic) { return f.configs, nil }
+
+func loadFixed(path, cwd string) (fixedSource, []Diagnostic) {
+	abs := absPath(path, cwd)
+	if phys, err := filepath.EvalSymlinks(abs); err == nil {
+		abs = phys
+	}
+	cfg, diags, found := loadConfig(abs, "Name a rule file, not a directory.")
+	if !found {
+		return fixedSource{}, []Diagnostic{{Code: CodeConfigAccess, File: &abs,
+			Message: "the configuration file does not exist. Check the --config path."}}
+	}
+	if cfg == nil || len(diags) > 0 {
+		return fixedSource{}, diags
+	}
+	base := cwd
+	if phys, err := filepath.EvalSymlinks(cwd); err == nil {
+		base = phys
+	}
+	for _, r := range cfg.Rules {
+		r.GlobBase = base
+	}
+	return fixedSource{[]*Config{cfg}}, nil
+}
+
+func stdinTarget(path, cwd string) string {
+	if path == "" {
+		return stdinLabel
+	}
+	abs := absPath(path, cwd)
+	if phys, d := resolveTarget(abs, true); d == nil {
+		return phys
+	}
+	if phys, err := filepath.EvalSymlinks(abs); err == nil {
+		return phys
+	}
+	return abs
 }
 
 func absPath(path, cwd string) string {
-	if !filepath.IsAbs(path) {
-		path = cwd + string(filepath.Separator) + path
+	if filepath.IsAbs(path) {
+		return resolveDots(path)
 	}
-	return resolveDots(path)
+	volume := filepath.VolumeName(path)
+	rest := path[len(volume):]
+	if rest != "" && os.IsPathSeparator(rest[0]) {
+		return resolveDots(filepath.VolumeName(cwd) + path)
+	}
+	base := cwd
+	if volume != "" {
+		if abs, err := filepath.Abs(volume); err == nil {
+			base = abs
+		}
+	}
+	return resolveDots(base + string(filepath.Separator) + rest)
 }
 
 func Check(in Input) Result {
-	abs := absPath(in.Path, in.Cwd)
-
-	phys, d := resolveTarget(abs, in.Stdin)
-	if d != nil {
-		return errorResult(nil, []Diagnostic{*d})
+	var src ruleSource = newDiscoverer()
+	var diags []Diagnostic
+	mode := matchGlobs
+	if in.Config != "" {
+		src, diags = loadFixed(in.Config, in.Cwd)
+		if in.Stdin {
+			mode = ignoreGlobs
+		}
 	}
 
-	var diags []Diagnostic
-	configs, cdiags := newDiscoverer().discover(filepath.Dir(phys))
+	var phys string
+	if mode == ignoreGlobs {
+		phys = stdinTarget(in.Path, in.Cwd)
+	} else {
+		var d *Diagnostic
+		phys, d = resolveTarget(absPath(in.Path, in.Cwd), in.Stdin)
+		if d != nil {
+			return errorResult(nil, append(diags, *d))
+		}
+	}
+
+	configs, cdiags := src.discover(filepath.Dir(phys))
 	diags = append(diags, cdiags...)
 
 	data := in.Text
@@ -103,11 +182,11 @@ func Check(in Input) Result {
 		return errorResult(&phys, diags)
 	}
 
-	return completed(phys, text, configs)
+	return completed(phys, text, configs, mode)
 }
 
-func completed(phys, text string, configs []*Config) Result {
-	active := activeRules(configs, phys)
+func completed(phys, text string, configs []*Config, mode globMode) Result {
+	active := activeRules(configs, phys, mode)
 	n := len(active)
 	res := Result{File: &phys, ActiveRules: &n}
 	res.Findings = match(text, active)
@@ -141,8 +220,10 @@ func reason(err error) string {
 
 func resolveDots(abs string) string {
 	sep := string(filepath.Separator)
-	out := sep
-	for _, part := range strings.Split(abs, sep) {
+	abs = filepath.FromSlash(abs)
+	volume := filepath.VolumeName(abs)
+	out := volume + sep
+	for _, part := range strings.Split(abs[len(volume):], sep) {
 		switch part {
 		case "", ".":
 		case "..":
@@ -317,35 +398,42 @@ func (c discoverer) discover(dir string) ([]*Config, []Diagnostic) {
 }
 
 func readConfig(dir string) ([]*Config, []Diagnostic, bool) {
-	path := filepath.Join(dir, ".veto")
-	access := func(format string, args ...any) ([]*Config, []Diagnostic, bool) {
+	cfg, diags, found := loadConfig(filepath.Join(dir, ".veto"), "Replace it with a .veto file or rename the directory.")
+	switch {
+	case !found:
+		return nil, nil, false
+	case cfg == nil:
+		return nil, diags, true
+	}
+	return []*Config{cfg}, diags, cfg.Root
+}
+
+func loadConfig(path, dirHint string) (*Config, []Diagnostic, bool) {
+	access := func(format string, args ...any) (*Config, []Diagnostic, bool) {
 		return nil, []Diagnostic{{Code: CodeConfigAccess, Message: fmt.Sprintf(format, args...), File: &path}}, true
 	}
 	fi, err := os.Stat(path)
 	switch {
 	case err == nil && fi.IsDir():
-		return access("the configuration path is a directory. Replace it with a .veto file or rename the directory.")
+		return access("the configuration path is a directory. %s", dirHint)
 	case err == nil:
 		data, rerr := os.ReadFile(path)
 		if rerr != nil {
 			return access("could not read the configuration: %s. Check its permissions.", reason(rerr))
 		}
 		cfg, ds := parseConfig(path, data)
-		if cfg == nil {
-			return nil, ds, true
-		}
-		return []*Config{cfg}, ds, cfg.Root
+		return cfg, ds, true
 	case errors.Is(err, fs.ErrNotExist):
 		if lfi, lerr := os.Lstat(path); lerr == nil && lfi.Mode()&fs.ModeSymlink != 0 {
 			return access("the configuration is a broken symbolic link. Fix or remove the link.")
 		}
 		return nil, nil, false
 	default:
-		return access("could not access the configuration: %s. Check the permissions of %s.", reason(err), dir)
+		return access("could not access the configuration: %s. Check the permissions of %s.", reason(err), filepath.Dir(path))
 	}
 }
 
-func activeRules(configs []*Config, target string) []*Rule {
+func activeRules(configs []*Config, target string, mode globMode) []*Rule {
 	effective := map[string]*Rule{}
 	for i := len(configs) - 1; i >= 0; i-- {
 		for _, r := range configs[i].Rules {
@@ -354,7 +442,7 @@ func activeRules(configs []*Config, target string) []*Rule {
 	}
 	var active []*Rule
 	for _, r := range effective {
-		if r.Enabled && globsMatch(r.Scope, r.ConfigDir, target) && globsMatch(r.Files, r.ConfigDir, target) {
+		if r.Enabled && (mode == ignoreGlobs || globsMatch(r.Scope, r.GlobBase, target) && globsMatch(r.Files, r.GlobBase, target)) {
 			active = append(active, r)
 		}
 	}
@@ -368,10 +456,14 @@ func globsMatch(globs []string, dir, target string) bool {
 	}
 	rel, err := filepath.Rel(dir, target)
 	if err != nil {
-		return false
+		rel = "../" + filepath.Base(target)
 	}
 	rel = filepath.ToSlash(rel)
+	outside := rel == ".." || strings.HasPrefix(rel, "../")
 	for _, g := range globs {
+		if outside && strings.Contains(g, "/") {
+			continue
+		}
 		if globMatch(g, rel) {
 			return true
 		}

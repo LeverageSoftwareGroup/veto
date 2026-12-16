@@ -613,6 +613,17 @@ func TestR29_UnreadableFolderAloneIsAnError(t *testing.T) {
 	}
 }
 
+func TestR29_UnreadableTargetDirectoryHasNoFilesToCheck(t *testing.T) {
+	skipIfRoot(t)
+	tr := newTree(t)
+	locked := tr.mkdir("d")
+	lock(t, locked)
+	r := tr.run(tr.root, "d")
+	wantCode(t, r, 2)
+	mustContain(t, "stdout", r.out, "No files to check.")
+	mustNotContain(t, "stdout", r.out, "Check did not complete.")
+}
+
 func TestR33_StrayGitFileIsNotARepository(t *testing.T) {
 	tr := newTree(t)
 	tr.write("p/.veto", cfg(rule("r", "BAD")))

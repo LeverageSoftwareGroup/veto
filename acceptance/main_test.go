@@ -55,11 +55,11 @@ func runMain(m *testing.M) int {
 	}
 	moduleRoot := filepath.Dir(wd)
 	vetoBin = filepath.Join(binDir, "veto")
-	cmd := exec.Command("go", "build", "-o", vetoBin, "github.com/michaelkoss/veto/cmd/veto")
+	cmd := exec.Command("go", "build", "-o", vetoBin, "github.com/LeverageSoftwareGroup/veto/cmd/veto")
 	cmd.Dir = moduleRoot
 	out, err := cmd.CombinedOutput()
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "ACCEPTANCE SETUP FAILED: go build github.com/michaelkoss/veto/cmd/veto failed: %v\n%s\n", err, out)
+		fmt.Fprintf(os.Stderr, "ACCEPTANCE SETUP FAILED: go build github.com/LeverageSoftwareGroup/veto/cmd/veto failed: %v\n%s\n", err, out)
 		return 1
 	}
 	return m.Run()

@@ -21,6 +21,9 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
       - run: make test
       - uses: sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532 # v4.1.3
       - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
@@ -30,3 +33,38 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           HOMEBREW_TAP_GITHUB_TOKEN: ${{ secrets.HOMEBREW_TAP_GITHUB_TOKEN }}
+
+  npm:
+    needs: release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Publish to npm
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          answer=$(npm view "@leveragesoftware/veto@$version" version --json) || true
+          if [ "$answer" = "\"$version\"" ]; then
+            echo "npm already has @leveragesoftware/veto $version. Nothing to publish."
+            exit 0
+          fi
+          if [ "$(jq -r '.error.code' <<< "$answer")" != E404 ]; then
+            echo "::error::npm did not say whether version $version exists. Run this job again."
+            exit 1
+          fi
+          case $version in
+            *-*) tag=next ;;
+            *) tag=latest ;;
+          esac
+          node npm/build.mjs "$version" npm-package
+          npm publish ./npm-package --tag "$tag"
