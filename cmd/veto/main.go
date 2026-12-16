@@ -15,6 +15,7 @@ import (
 var version = "1.0.0"
 
 const usage = `Usage: veto <path> [-r|--recurse] [--gitignore] [--format text|json] [--stdin]
+             [-c|--config <file>]
        veto --help
        veto --version`
 
@@ -22,6 +23,7 @@ const help = usage + `
 
 Check text files against the rules in every .veto file from each
 file's folder up to the filesystem root, or up to a "root": true marker.
+With --config, check against the rules of one named file instead.
 
 Arguments:
   <path>              The target file or directory. Relative paths resolve
@@ -34,10 +36,19 @@ Options:
   --gitignore         Skip the files that git ignores. Needs git.
   --format text|json  Output format. The default is text. --format=json
                       also works.
+  -c, --config <file> Use only the rules in <file>, with any file name, and
+                      skip .veto discovery. --config=<file> also works. A
+                      relative <file> resolves against the current working
+                      directory. "files" globs match the target path
+                      relative to the current working directory. Veto
+                      ignores "root" in <file>, and a directory scan does
+                      not check <file>. Give the option one time.
   --stdin             Check text from standard input instead of the file
                       content. <path> then supplies only the path for rule
                       discovery and "files" globs, and it does not have to
-                      exist.
+                      exist. With --config, <path> is optional and only
+                      labels the text (the default label is <stdin>), and
+                      every enabled rule applies, whatever its "files" globs.
   --                  End of options. Use it before a filename that starts
                       with a dash.
   --help              Show this help.
@@ -60,6 +71,8 @@ type options struct {
 	files     []string
 	format    string
 	formatBad string
+	config    string
+	configBad string
 	stdin     bool
 	recurse   bool
 	gitignore bool
@@ -97,6 +110,24 @@ func parseArgs(args []string) options {
 			o.format = args[i]
 		case strings.HasPrefix(a, "--format="):
 			o.format = strings.TrimPrefix(a, "--format=")
+		case a == "-c" || a == "--config" || strings.HasPrefix(a, "--config="):
+			value, ok := strings.CutPrefix(a, "--config=")
+			if !ok {
+				if i+1 < len(args) {
+					i++
+					value, ok = args[i], true
+				}
+			}
+			switch {
+			case o.config != "" || o.configBad != "":
+				if o.configBad == "" {
+					o.configBad = "--config was given more than one time. Name one rule file."
+				}
+			case !ok || value == "":
+				o.configBad = "--config needs a value: the path of one rule file."
+			default:
+				o.config = value
+			}
 		default:
 			o.unknown = append(o.unknown, a)
 		}
@@ -124,9 +155,11 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 
 	var problem string
 	switch {
+	case o.configBad != "":
+		problem = o.configBad
 	case len(o.unknown) > 0:
 		problem = fmt.Sprintf("unknown option %q. Use -- before a filename that starts with a dash.", o.unknown[0])
-	case len(o.files) == 0:
+	case len(o.files) == 0 && !(o.stdin && o.config != ""):
 		problem = "missing the <path> argument. Name one file or directory to check."
 	case len(o.files) > 1:
 		problem = fmt.Sprintf("expected one path, got %d. Veto checks one file or directory per command.", len(o.files))
@@ -146,10 +179,14 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	if err != nil {
 		cwd = "/"
 	}
-	if dir, ok := engine.Directory(o.files[0], cwd); ok && !o.stdin {
-		return scan(o, dir, stdout, stderr)
+	path := ""
+	if len(o.files) > 0 {
+		path = o.files[0]
 	}
-	in := engine.Input{Path: o.files[0], Stdin: o.stdin, Cwd: cwd}
+	if dir, ok := engine.Directory(path, cwd); ok && !o.stdin {
+		return scan(o, dir, cwd, stdout, stderr)
+	}
+	in := engine.Input{Path: path, Stdin: o.stdin, Cwd: cwd, Config: o.config}
 	if o.stdin {
 		data, err := io.ReadAll(stdin)
 		if err != nil {

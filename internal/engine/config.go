@@ -20,7 +20,7 @@ type Rule struct {
 	Literals    []string
 	Regexes     []*regexp.Regexp
 	Config      string
-	ConfigDir   string
+	GlobBase    string
 	Scope       []string
 }
 
@@ -116,7 +116,7 @@ func parseRule(item *jsonc.Value, path string, diag diagFunc) (*Rule, []Diagnost
 	if item.Kind != jsonc.Object {
 		return nil, []Diagnostic{diag(CodeConfigSchema, item.Pos, nil, "each rule must be a JSON object, not a %s.", item.Kind)}
 	}
-	r := &Rule{Enabled: true, Config: path, ConfigDir: dirOf(path)}
+	r := &Rule{Enabled: true, Config: path, GlobBase: dirOf(path)}
 	var idp *string
 	if v := item.Get("id"); v == nil {
 		diags = append(diags, diag(CodeConfigSchema, item.Pos, nil, "rule is missing required field \"id\". Add a nonempty string id."))

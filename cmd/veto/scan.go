@@ -10,8 +10,8 @@ import (
 	"github.com/michaelkoss/veto/internal/gitignore"
 )
 
-func scan(o options, dir string, stdout, stderr io.Writer) int {
-	in := engine.ScanInput{Dir: dir, Recursive: o.recurse}
+func scan(o options, dir, cwd string, stdout, stderr io.Writer) int {
+	in := engine.ScanInput{Dir: dir, Recursive: o.recurse, Config: o.config, Cwd: cwd}
 	if o.gitignore {
 		git, err := gitignore.Find()
 		if err != nil {
@@ -125,6 +125,8 @@ func renderScanText(res engine.ScanResult) ([]byte, []byte) {
 			plural(c.withFindings, "file", "files"), len(res.Files))
 	case len(res.Files) > 0 && c.withErrors == len(res.Files):
 		fmt.Fprintf(&b, "No files completed.\nDirectory: %s\nFiles checked: %d\n", *res.Directory, len(res.Files))
+	case res.ConfigFailed:
+		fmt.Fprintf(&b, "Check did not complete.\nDirectory: %s\n", *res.Directory)
 	case len(res.Files) == 0:
 		fmt.Fprintf(&b, "No files to check.\nDirectory: %s\n", *res.Directory)
 	case anyActive:
@@ -170,7 +172,11 @@ func renderScanErrors(res engine.ScanResult, c scanCounts) []byte {
 			b.WriteString(line.String())
 		}
 	}
-	fmt.Fprintf(&b, "veto: %s did not complete. Their findings are not reported.\n", plural(failed, "file", "files"))
+	if res.ConfigFailed {
+		b.WriteString("veto: the check did not complete. No findings were reported.\n")
+	} else {
+		fmt.Fprintf(&b, "veto: %s did not complete. Their findings are not reported.\n", plural(failed, "file", "files"))
+	}
 	return []byte(b.String())
 }
 

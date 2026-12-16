@@ -50,6 +50,7 @@ Installation activates no rules.
 
 ```text
 veto <path> [-r|--recurse] [--gitignore] [--format text|json] [--stdin]
+             [-c|--config <file>]
 veto --help
 veto --version
 ```
@@ -60,7 +61,8 @@ veto --version
 | `-r`, `--recurse` | With a directory target, also check every subdirectory. No effect on a file. |
 | `--gitignore` | With a directory target, skip what git ignores. Needs `git`. No effect on a file. |
 | `--format text\|json` | Output format. Default `text`. `--format=json` also works. |
-| `--stdin` | Check the text on standard input. `<path>` then supplies only the path for rule discovery and `files` globs. It does not have to exist. |
+| `-c`, `--config <file>` | Use only the rules in `<file>`, and skip `.veto` discovery. See [Check text with one rule file](#check-text-with-one-rule-file). `--config=<file>` also works. |
+| `--stdin` | Check the text on standard input. `<path>` then supplies only the path for rule discovery and `files` globs. It does not have to exist. With `--config`, `<path>` is optional. |
 | `--` | End of options. Use it before a filename that starts with a dash. |
 
 Options can come before or after `<path>`.
@@ -105,15 +107,31 @@ A diagnostic has `code`, `message`, `file`, `line`, `column`, and `rule_id`. Unk
 
 | Code | Meaning |
 | --- | --- |
-| `usage` | Bad arguments. |
-| `target_access` | The target is missing, a broken link, or unreadable. Also a directory with `--stdin`. |
+| `usage` | Bad arguments, such as `--config` with no value or two `--config` options. |
+| `target_access` | The target is missing, a broken link, or unreadable. Also a directory with `--stdin` and no `--config`. |
 | `target_encoding` | The text is not UTF-8 or contains a NUL character. |
-| `config_access` | A `.veto` path is a directory, a broken link, or unreadable. |
+| `config_access` | A `.veto` path is a directory, a broken link, or unreadable, or a `--config` file is missing, a directory, a broken link, or unreadable. |
 | `config_syntax` | Invalid JSON, comment, or duplicate key. |
 | `config_schema` | A missing, unknown, or wrongly typed field. |
 | `regex` | A pattern or a flag that does not compile. |
 
 A malformed `--format` value is a text usage error on stderr, because no output format is known.
+
+## Check text with one rule file
+
+`veto -c <file> <path>` checks the target against the rules in `<file>` only. Veto reads no `.veto` file for the target. Use it for text that has no folder, such as a pull request description:
+
+```bash
+gh pr view --json body -q .body | veto -c examples/prose.veto --stdin
+```
+
+- The file can have any name. A relative `<file>` resolves against the current folder. `config_file` shows its physical absolute path.
+- Give the option one time. A missing value or a second `--config` is a usage error with exit code `2`.
+- A missing, folder, broken-link, or unreadable file is a `config_access` error. Syntax, schema, and regex errors work as in a `.veto` file. The exit code is `2`, and veto reports no findings.
+- Veto accepts `"root"` in the file and ignores it.
+- With a file or directory target, `files` globs match the target path relative to the current folder, not the folder of `<file>`. A pattern `docs/**` means `./docs/**`.
+- A directory scan skips `<file>` when it is inside the scanned tree. If `<file>` has an error, the scan reports it one time in the top-level `diagnostics` and checks no files.
+- With `--stdin`, `<path>` is optional. Veto ignores all `files` globs, so every enabled rule applies. Without a path, the label is `<stdin>`, and JSON output uses `"<stdin>"` for `file`. A given path is only a label. It can be missing or a folder, and veto reads no `.veto` file near it.
 
 ## Scan a directory
 
@@ -339,7 +357,7 @@ It runs:
 | Duplicate JSON key | `config_syntax`. |
 | Invalid flag characters | `regex`. |
 | `file` in JSON for a missing target | `null`. The diagnostic `file` field holds the attempted path. |
-| `--stdin` text for an existing non-regular file | Allowed. Only a directory or a broken link is an error. |
+| `--stdin` text for an existing non-regular file | Allowed. Without `--config`, only a directory or a broken link is an error. |
 | `-` as an argument | A filename. |
 | Position between the CR and LF of one CRLF | The position of the line break. |
 

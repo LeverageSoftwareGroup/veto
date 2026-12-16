@@ -20,15 +20,18 @@ type ScanInput struct {
 	Dir       string
 	Recursive bool
 	Ignorer   Ignorer
+	Config    string
+	Cwd       string
 }
 
 type ScanResult struct {
-	Directory   *string
-	Recursive   bool
-	Status      string
-	Files       []Result
-	Skipped     []string
-	Diagnostics []Diagnostic
+	Directory    *string
+	Recursive    bool
+	Status       string
+	Files        []Result
+	Skipped      []string
+	Diagnostics  []Diagnostic
+	ConfigFailed bool
 }
 
 func Directory(path, cwd string) (string, bool) {
@@ -48,6 +51,19 @@ type candidate struct {
 func Scan(in ScanInput) ScanResult {
 	dir := in.Dir
 	res := ScanResult{Directory: &dir, Recursive: in.Recursive}
+	var src ruleSource = newDiscoverer()
+	var cfgInfo fs.FileInfo
+	if in.Config != "" {
+		fixed, diags := loadFixed(in.Config, in.Cwd)
+		if len(diags) > 0 {
+			res.Diagnostics = diags
+			res.Status = StatusError
+			res.ConfigFailed = true
+			return res
+		}
+		src = fixed
+		cfgInfo, _ = os.Stat(fixed.configs[0].Path)
+	}
 	var found []candidate
 	for level := []string{dir}; len(level) > 0; {
 		var next []candidate
@@ -66,14 +82,13 @@ func Scan(in ScanInput) ScanResult {
 	}
 
 	seen := map[string]bool{}
-	disc := newDiscoverer()
 	for _, c := range found {
-		if seen[c.phys] {
+		if seen[c.phys] || sameFile(cfgInfo, c.phys) {
 			continue
 		}
 		seen[c.phys] = true
-		r, skip := checkFile(disc, c.phys)
-		if skip {
+		r, binary := checkFile(src, c.phys)
+		if binary {
 			res.Skipped = append(res.Skipped, c.phys)
 		} else {
 			res.Files = append(res.Files, r)
@@ -83,6 +98,14 @@ func Scan(in ScanInput) ScanResult {
 	sort.SliceStable(res.Files, func(i, j int) bool { return *res.Files[i].File < *res.Files[j].File })
 	res.Status = scanStatus(res)
 	return res
+}
+
+func sameFile(want fs.FileInfo, path string) bool {
+	if want == nil {
+		return false
+	}
+	fi, err := os.Stat(path)
+	return err == nil && os.SameFile(want, fi)
 }
 
 func readLevel(d string, recursive bool, res *ScanResult) []candidate {
@@ -157,13 +180,13 @@ func dropIgnored(cs []candidate, ig Ignorer, res *ScanResult) []candidate {
 	return kept
 }
 
-func checkFile(disc discoverer, phys string) (Result, bool) {
+func checkFile(src ruleSource, phys string) (Result, bool) {
 	data, binary, err := readCandidate(phys)
 	if binary {
 		return Result{}, true
 	}
 	if err != nil {
-		_, diags := disc.discover(filepath.Dir(phys))
+		_, diags := src.discover(filepath.Dir(phys))
 		diags = append(diags, targetDiag(CodeTargetAccess, phys, "could not read the target: %s. Check that the file exists and is readable.", reason(err)))
 		return errorResult(&phys, diags), false
 	}
@@ -171,11 +194,11 @@ func checkFile(disc discoverer, phys string) (Result, bool) {
 	if d != nil {
 		return Result{}, true
 	}
-	configs, diags := disc.discover(filepath.Dir(phys))
+	configs, diags := src.discover(filepath.Dir(phys))
 	if len(diags) > 0 {
 		return errorResult(&phys, diags), false
 	}
-	return completed(phys, text, configs), false
+	return completed(phys, text, configs, matchGlobs), false
 }
 
 func readCandidate(path string) ([]byte, bool, error) {
