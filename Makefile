@@ -12,6 +12,7 @@ test: lint
 	go vet ./...
 	go test -count=1 ./...
 	sh scripts/verify-install.sh
+	node --test npm/package.test.mjs
 
 install: build
 	install -d $(PREFIX)/bin

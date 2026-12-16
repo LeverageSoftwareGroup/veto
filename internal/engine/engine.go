@@ -123,10 +123,21 @@ func stdinTarget(path, cwd string) string {
 }
 
 func absPath(path, cwd string) string {
-	if !filepath.IsAbs(path) {
-		path = cwd + string(filepath.Separator) + path
+	if filepath.IsAbs(path) {
+		return resolveDots(path)
 	}
-	return resolveDots(path)
+	volume := filepath.VolumeName(path)
+	rest := path[len(volume):]
+	if rest != "" && os.IsPathSeparator(rest[0]) {
+		return resolveDots(filepath.VolumeName(cwd) + path)
+	}
+	base := cwd
+	if volume != "" {
+		if abs, err := filepath.Abs(volume); err == nil {
+			base = abs
+		}
+	}
+	return resolveDots(base + string(filepath.Separator) + rest)
 }
 
 func Check(in Input) Result {
@@ -209,8 +220,10 @@ func reason(err error) string {
 
 func resolveDots(abs string) string {
 	sep := string(filepath.Separator)
-	out := sep
-	for _, part := range strings.Split(abs, sep) {
+	abs = filepath.FromSlash(abs)
+	volume := filepath.VolumeName(abs)
+	out := volume + sep
+	for _, part := range strings.Split(abs[len(volume):], sep) {
 		switch part {
 		case "", ".":
 		case "..":
@@ -443,7 +456,7 @@ func globsMatch(globs []string, dir, target string) bool {
 	}
 	rel, err := filepath.Rel(dir, target)
 	if err != nil {
-		return false
+		rel = "../" + filepath.Base(target)
 	}
 	rel = filepath.ToSlash(rel)
 	outside := rel == ".." || strings.HasPrefix(rel, "../")

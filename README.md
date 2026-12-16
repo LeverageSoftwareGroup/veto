@@ -8,9 +8,22 @@ For ready-to-use rules, such as no em dashes or no local paths, see [docs/exampl
 
 | Item | Version |
 | --- | --- |
-| Supported platform | macOS (tested on macOS 26.5.2, Apple silicon) |
+| Supported platform | macOS (tested on macOS 26.5.2, Apple silicon). The npm package supports macOS, Linux, and Windows, each on arm64 and x64. |
 | Build dependency | Go 1.27 (tested with go1.27.3). No third-party Go modules. |
-| Runtime dependencies | None. The program is a static Go binary. `--gitignore` needs `git` on `PATH`. |
+| Runtime dependencies | None. The program is a static Go binary. The npm package needs Node 22 or later. `--gitignore` needs `git` on `PATH`. |
+
+With npx, and no installation:
+
+```bash
+npx --yes @leveragesoftware/veto@latest <path>
+```
+
+This command asks the npm registry for the newest version on each run. It asks you no question. In a terminal, you can use the short form `npx @leveragesoftware/veto <path>`. It asks for confirmation on the first run and can use an older version from the npm cache.
+
+- **Do not use `npx veto`.** The npm package `veto` is a different program from another author.
+- The arguments, the output, and the exit codes are the same as for the `veto` command.
+- The package contains the programs for all platforms. The download is about 8 MB. It runs no install script.
+- On Windows, only the npm package is tested. The complete acceptance suite runs on macOS and Linux only.
 
 With Homebrew:
 
@@ -339,6 +352,7 @@ It runs:
 - `acceptance/`: black-box tests of the built command. Each test builds an isolated tree with a root marker, so your own `.veto` files never apply.
 - `regression/`: the example policy against a fixed corpus and its expected findings.
 - `scripts/verify-install.sh`: install, `--help`, `--version`, and uninstall, in temp folders.
+- `npm/package.test.mjs`: the npm package. The test builds and installs the package in a temp folder, then runs it through `npx`. It needs Node 22 or later.
 - `internal/tools/commentlint`: the lint that bans comments in Go files. Decisions go in [docs/adr](docs/adr).
 
 ## Operation
