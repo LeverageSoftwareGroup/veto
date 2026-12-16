@@ -30,10 +30,10 @@ signs:
 homebrew_casks:
   - name: veto
     description: Check text for prohibited words and patterns.
-    homepage: https://github.com/michaelkoss/veto
+    homepage: https://github.com/LeverageSoftwareGroup/veto
     license: MIT
     repository:
-      owner: michaelkoss
+      owner: LeverageSoftwareGroup
       name: homebrew-tap
       token: "{{ .Env.HOMEBREW_TAP_GITHUB_TOKEN }}"
     hooks:

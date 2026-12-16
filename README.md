@@ -15,16 +15,16 @@ For ready-to-use rules, such as no em dashes or no local paths, see [docs/exampl
 With Homebrew:
 
 ```bash
-brew install --cask michaelkoss/tap/veto
+brew install --cask LeverageSoftwareGroup/tap/veto
 ```
 
 With Go:
 
 ```bash
-go install github.com/michaelkoss/veto/cmd/veto@latest
+go install github.com/LeverageSoftwareGroup/veto/cmd/veto@latest
 ```
 
-Each [release](https://github.com/michaelkoss/veto/releases) also has archives for macOS and Linux, a `checksums.txt` file, and its Sigstore signature.
+Each [release](https://github.com/LeverageSoftwareGroup/veto/releases) also has archives for macOS and Linux, a `checksums.txt` file, and its Sigstore signature.
 
 From a clone:
 

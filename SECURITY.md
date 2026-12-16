@@ -4,7 +4,7 @@
 
 Do not open a public issue for a security problem.
 
-Report it privately through [GitHub private vulnerability reporting](https://github.com/michaelkoss/veto/security/advisories/new). Include the Veto version, the command, and the input that causes the problem.
+Report it privately through [GitHub private vulnerability reporting](https://github.com/LeverageSoftwareGroup/veto/security/advisories/new). Include the Veto version, the command, and the input that causes the problem.
 
 You get a first response within 14 days.
 

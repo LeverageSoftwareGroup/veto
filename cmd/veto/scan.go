@@ -6,8 +6,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/michaelkoss/veto/internal/engine"
-	"github.com/michaelkoss/veto/internal/gitignore"
+	"github.com/LeverageSoftwareGroup/veto/internal/engine"
+	"github.com/LeverageSoftwareGroup/veto/internal/gitignore"
 )
 
 func scan(o options, dir, cwd string, stdout, stderr io.Writer) int {

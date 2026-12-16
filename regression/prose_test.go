@@ -19,7 +19,7 @@ func TestMain(m *testing.M) {
 		panic(err)
 	}
 	vetoBin = filepath.Join(dir, "veto")
-	out, err := exec.Command("go", "build", "-o", vetoBin, "github.com/michaelkoss/veto/cmd/veto").CombinedOutput()
+	out, err := exec.Command("go", "build", "-o", vetoBin, "github.com/LeverageSoftwareGroup/veto/cmd/veto").CombinedOutput()
 	if err != nil {
 		os.Stderr.Write(out)
 		os.Exit(1)

@@ -9,7 +9,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/michaelkoss/veto/internal/engine"
+	"github.com/LeverageSoftwareGroup/veto/internal/engine"
 )
 
 var version = "1.0.0"

@@ -7,7 +7,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/michaelkoss/veto/internal/jsonc"
+	"github.com/LeverageSoftwareGroup/veto/internal/jsonc"
 )
 
 type Rule struct {
